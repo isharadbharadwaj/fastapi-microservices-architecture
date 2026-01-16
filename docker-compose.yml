@@ -1,0 +1,68 @@
+version: "3.8"
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-Test105*}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+
+  auth:
+    build: ./auth-service
+    env_file: .env
+    environment:
+      - DATABASE_URL=${AUTH_DATABASE_URL}
+      - JWT_SECRET=${JWT_SECRET}
+      - PORT=${AUTH_PORT}
+    ports:
+      - "${AUTH_PORT}:8001"
+    depends_on:
+      - db
+
+  product:
+    build: ./product-service
+    env_file: .env
+    environment:
+      - DATABASE_URL=${PRODUCT_DATABASE_URL}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_ALGORITHM=${JWT_ALGORITHM:-HS256}
+      - PORT=${PRODUCT_PORT}
+    ports:
+      - "${PRODUCT_PORT}:8002"
+    depends_on:
+      - db
+
+  order:
+    build: ./order-service
+    env_file: .env
+    environment:
+      - DATABASE_URL=${ORDER_DATABASE_URL}
+      - PRODUCT_SERVICE_URL=http://product:${PRODUCT_PORT}
+      - JWT_SECRET=${JWT_SECRET}
+      - PORT=${ORDER_PORT}
+    ports:
+      - "${ORDER_PORT}:8003"
+    depends_on:
+      - db
+      - product
+
+  gateway:
+    build: ./api-gateway
+    env_file: .env
+    environment:
+      - AUTH_URL=http://auth:${AUTH_PORT}
+      - PRODUCT_URL=http://product:${PRODUCT_PORT}
+      - ORDER_URL=http://order:${ORDER_PORT}
+      - PORT=${GATEWAY_PORT}
+    ports:
+      - "${GATEWAY_PORT}:8000"
+    depends_on:
+      - auth
+      - product
+      - order
+
+volumes:
+  pgdata:
